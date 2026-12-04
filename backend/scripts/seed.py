@@ -72,9 +72,11 @@ from app.models import (
     Event,
     EventType,
     Grant,
+    HomeNodeState,
     Incident,
     IncidentOutcome,
     IncidentStatus,
+    NodeCondition,
     ReportSource,
     Role,
     Senior,
@@ -318,13 +320,12 @@ SEEDED = func.uuid_extract_version(Senior.id) == 5
 
 
 # What the medic declared (design 2026-11-14), so the dashboard shows each case: a watch
-# that reports, none, a watch that never reported (aurelia), a home node (gheorghe),
+# that reports, none, a watch that never reported (aurelia), a home node (gheorghe, maria),
 # the app alone (silvia). Seniors not named stay null, as if registered before.
 WATCH = ["smartphone", "watch"]
 EQUIPMENT: dict[str, list[str]] = {
     **dict.fromkeys(
         (
-            "maria",
             "elena",
             "ana",
             "vasile",
@@ -338,6 +339,7 @@ EQUIPMENT: dict[str, list[str]] = {
         WATCH,
     ),
     "gheorghe": [*WATCH, "home_node"],
+    "maria": [*WATCH, "home_node"],
     "ion": [],
     "constantin": [],
     "teodor": [],
@@ -372,6 +374,27 @@ OPENING = {
     "Sunteți bine?",
     EventType.manual_request: "Ați cerut să vă sunăm. Cum vă simțiți?",
 }
+# A fall found by Ecou's floor search (P24, UC-17), as `voice.dialogue.WHY["home_node"]`
+HOME_NODE_OPENING = "Senzorul din casă a semnalat ceva neobișnuit. Sunteți bine?"
+HOME_NODE_FALL = "Ecou a găsit pe cineva nemișcat pe podea"
+
+
+def floor_scan(angle: float, distance: float) -> list[float]:
+    """Ecou's floor sweep, 0° to 180° in 5° steps (08-ecou.md §3.2): a 4 × 3 m room seen
+    from the middle of one wall, and something lying at `angle`, `distance` metres away."""
+    scan = []
+    for i in range(37):
+        a = math.radians(5 * i)
+        # The side walls 2 m away, the far wall 3 m away, the sensor's 4 m range
+        wall = min(
+            2 / max(abs(math.cos(a)), 1e-6),
+            3 / max(math.sin(a), 1e-6),
+            4.0,
+        )
+        scan.append(round(distance if abs(5 * i - angle) <= 10 else wall, 2))
+    return scan
+
+
 TRIGGER_REASON = {
     EventType.sos_button: "Butonul SOS al ceasului",
     EventType.high_pulse_at_rest: "Puls mare în repaus",
@@ -611,6 +634,34 @@ class History:
                 )
             )
 
+    def room(
+        self,
+        senior: str,
+        temperature: float,
+        minutes_ago: float,
+        *,
+        forecast: float | None = None,
+        out_of_range_minutes: float | None = None,
+    ) -> None:
+        """The home node's latest room reading (P20, P21); only the latest is kept."""
+        self.rows.append(
+            HomeNodeState(
+                senior_id=self.seniors[senior].id,
+                state=NodeCondition.ok,
+                last_reading_at=self.ago(minutes_ago),
+                temperature_c=temperature,
+                humidity_pct=48.0,
+                last_motion_at=self.ago(minutes_ago + 25),
+                forecast_60m_c=forecast,
+                out_of_range_since=(
+                    self.ago(out_of_range_minutes)
+                    if out_of_range_minutes is not None
+                    else None
+                ),
+                out_of_range_event_sent=out_of_range_minutes is not None,
+            )
+        )
+
     def event(
         self,
         senior: str,
@@ -619,6 +670,7 @@ class History:
         *,
         snapshot: dict[str, Any] | None = None,
         location: tuple[float, float, float] | None = None,
+        source: str | None = None,
     ) -> None:
         """What queued `call`, sent by the phone app a moment before."""
         measured = call.created_at - timedelta(seconds=20)
@@ -628,6 +680,7 @@ class History:
                 id=seed_id("event", senior, type),
                 senior_id=self.seniors[senior].id,
                 type=type,
+                source=source,
                 measured_at=measured,
                 received_at=measured + timedelta(seconds=3),
                 snapshot=snapshot,
@@ -686,16 +739,24 @@ class History:
         answered: bool = False,
         snapshot: dict[str, Any] | None = None,
         location: tuple[float, float, float] | None = None,
+        source: str | None = None,
+        name: str = "alarm",
         **resolution: Any,
     ) -> Call:
-        """A watch or "Sunați-mă" event, the call it queued, and the red the senior's
-        first words made: handed over, then an incident. `answered` is whether DAS
-        picked up the hand-over; `resolution` goes to incident()."""
-        manual = event_type is EventType.manual_request
+        """A watch, home node or "Sunați-mă" event, the call it queued, and the red the
+        senior's first words made: handed over, then an incident. `answered` is whether
+        DAS picked up the hand-over; `resolution` goes to incident()."""
+        home = source == "home_node"
+        if home:
+            trigger = CallTrigger.home_node
+        elif event_type is EventType.manual_request:
+            trigger = CallTrigger.manual
+        else:
+            trigger = CallTrigger.watch
         call = self.call(
             senior,
-            "alarm",
-            CallTrigger.manual if manual else CallTrigger.watch,
+            name,
+            trigger,
             minutes_ago,
             CallState.handed_over,
             starting=Severity.yellow,
@@ -706,13 +767,20 @@ class History:
             handover_answered=answered,
             seconds=45,
         )
-        self.event(senior, event_type, call, snapshot=snapshot, location=location)
+        self.event(
+            senior,
+            event_type,
+            call,
+            snapshot=snapshot,
+            location=location,
+            source=source,
+        )
         form = self.seniors[senior].form_of_address
         lines: list[tuple[Any, ...]] = [
             (
                 AGENT,
                 f"Bună ziua, {form}. Sunt asistentul automat al DAS Timișoara. "
-                + OPENING[event_type],
+                + (HOME_NODE_OPENING if home else OPENING[event_type]),
             ),
             (SENIOR, said),
             (AGENT, f"{form[:1].upper()}{form[1:]}, {HAND_OVER}"),
@@ -722,7 +790,10 @@ class History:
             lines.append((SYSTEM, PICKED_UP))
         self.say(call, *lines)
         self.report(
-            call, ReportSource.trigger, Severity.yellow, TRIGGER_REASON[event_type]
+            call,
+            ReportSource.trigger,
+            Severity.yellow,
+            HOME_NODE_FALL if home else TRIGGER_REASON[event_type],
         )
         self.report(
             call,
@@ -1012,6 +1083,7 @@ def build(
     )
     h.status("maria", call)
     h.watch("maria", WatchCondition.ok, 4, battery=82, pulse=74)
+    h.room("maria", 21.0, 3, forecast=21.0)
 
     # Ion Dumitrescu: a landline, no watch. Unwell, then no heating at home: red on the
     # last answer, handed over minutes ago and not picked up yet, so the incident is still
@@ -1173,7 +1245,7 @@ def build(
         note="Am apelat 112; ambulanța a ajuns în 12 minute și l-a dus la Urgențe. "
         "Nora, Laura, a plecat după el la spital și a fost anunțată.",
     )
-    call = h.cold_call(
+    h.cold_call(
         "gheorghe",
         "campaign",
         113,
@@ -1185,7 +1257,25 @@ def build(
         summary="Domnul Gheorghe se simte bine și știe ce zi este, dar nu are căldură "
         "în casă. Familia a fost anunțată.",
     )
-    h.status("gheorghe", call)
+    # His room has stayed at 14°C since morning. Ecou lost him, found something lying
+    # still on the floor, nobody waved: a fall from the home node (UC-17), red, open
+    h.room("gheorghe", 14.0, 2, forecast=13.5, out_of_range_minutes=150)
+    h.emergency(
+        "gheorghe",
+        EventType.fall,
+        18,
+        "Am căzut și nu mă pot ridica.",
+        "Căzut, nu se poate ridica",
+        "Domnul Gheorghe a căzut în cameră și nu se poate ridica. Transferat către DAS.",
+        source="home_node",
+        name="floor",
+        snapshot={
+            "object_angle_deg": 105.0,
+            "object_distance_m": 2.1,
+            "seconds_still": 42.0,
+            "scan": floor_scan(105, 2.1),
+        },
+    )
     h.watch("gheorghe", WatchCondition.not_worn, 35, battery=45, worn=False)
 
     # Ana Constantinescu: a high pulse at rest this morning, a confirmed call for help,
@@ -1892,6 +1982,25 @@ def histories(h: History) -> None:
         narrative="Domnul Gheorghe spune că e bine după durerea în piept, dar încă nu "
         "are căldură în casă.",
     )
+    floor = named_call(h, "gheorghe", "floor")
+    h.summarize(
+        "gheorghe",
+        floor,
+        follow_ups=[
+            ask(
+                "căderea",
+                "Cum vă simțiți după ce ați căzut, domnule Gheorghe?",
+                floor,
+                "am căzut și nu mă pot ridica",
+            ),
+            chest,
+            tired,
+        ],
+        how_to_talk=talk,
+        trends=[],
+        narrative="Domnul Gheorghe a căzut în cameră, care e rece, și nu se putea "
+        "ridica. A fost transferat către DAS.",
+    )
 
     # Ana Constantinescu: a racing heart in the evenings, palpitations today, better now.
     a1, a2 = earlier(
@@ -2468,7 +2577,15 @@ async def remove(session: AsyncSession) -> None:
     )
     for table in (CallTurn, Answer, StatusReport):
         await session.execute(delete(table).where(table.call_id.in_(calls)))
-    for table in (Incident, SeniorStatus, WatchState, WatchReading, Consent, Event):
+    for table in (
+        Incident,
+        SeniorStatus,
+        WatchState,
+        WatchReading,
+        HomeNodeState,
+        Consent,
+        Event,
+    ):
         await session.execute(delete(table).where(table.senior_id.in_(seniors)))
     await session.execute(delete(Call).where(Call.senior_id.in_(seniors)))
     await session.execute(delete(Senior).where(SEEDED))

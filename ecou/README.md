@@ -1,14 +1,13 @@
 # Ecou
 
-The home node built as a small robot on an Arduino UNO Q, for the hackathon. The design, parts and wiring are in [docs/specs/echocare/08-ecou.md](../docs/specs/echocare/08-ecou.md) (P23–P27, proposed).
+The home node built as a small robot on an Arduino UNO Q, for the hackathon. The design, parts and wiring are in [docs/specs/echocare/08-ecou.md](../docs/specs/echocare/08-ecou.md) (P23–P26, proposed; Puiul, P27, was dropped).
 
 | Path | What |
 |---|---|
 | `app/` | The App Lab app: `sketch/` runs on the UNO Q's STM32, `python/` on its Linux side. `ECOU_RUN` picks the robot (default), the bring-up test or gesture recording |
 | `app/python/sensing.py` | The signal processing, testable on a laptop: echo to metres, the room baseline, the Kalman tracker, the gesture rules, the floor search, the cooling forecast |
 | `app/python/robot.py` | The mode machine: Look, Search, Ask, Quiet (08 §2.1) |
-| `app/python/node_ble.py`, `puiul_link.py` | The phone's GATT service (04 §3) and the UDP link with Puiul |
-| `puiul/` | Puiul, the R4 WiFi sketch: the foil SOS pad, the doorway, the matrix (P27) |
+| `app/python/node_ble.py` | The phone's GATT service (04 §3) |
 | `tests/` | `sensing.py`'s tests |
 | `spikes/s14_ble_node.py` | Spike S14: the UNO Q's Linux side as the home node's BLE GATT server |
 | `docs/wiring.html` | The wiring diagram: pin map, one schematic per part, the multimeter checks. Open it in a browser |
@@ -60,7 +59,7 @@ Record in [spike-results.md](../docs/specs/echocare/spike-results.md):
 - whether the link survived 10 minutes with the phone screen off;
 - and, with the App Lab app running at the same time, whether the Bridge still works.
 
-If the Linux side cannot advertise or serve, the fallback is in 08 §6: the R4 WiFi becomes the BLE node with `ArduinoBLE`.
+If the Linux side cannot advertise or serve, the fallback is in 08 §6: the spare R4 WiFi becomes the BLE node with `ArduinoBLE`.
 
 ## Running the robot
 
@@ -72,17 +71,34 @@ If the Linux side cannot advertise or serve, the fallback is in 08 §6: the R4 W
 | `test` | The bring-up test above |
 | `record` | Gesture samples for the model (S15): `data/gestures.csv`, one row per 2-second sample |
 
-`ECOU_DEMO=0` switches to the real timers (06 §3); the default is demo mode. Set `TILT_FLOOR` at the top of `robot.py` once Ecou sits on its shelf: the tilt at which the beam meets the floor 1.5–2.5 m away. `HAS_TILT = False` is the one-servo build.
+`ECOU_DEMO=0` switches to the real timers (06 §3); the default is demo mode. `HAS_TILT = False` at the top of `robot.py` is the one-servo build, the default: Ecou sits 20–30 cm above the floor and sweeps it level (08 §1.1). With a tilt servo, set `HAS_TILT = True`, `PIN_TILT = 10` in the sketch, and `TILT_FLOOR` once Ecou sits on its shelf: the tilt at which the beam meets the floor 1.5–2.5 m away.
 
 `requirements.txt` asks for `bless`, the BLE server. Every characteristic needs an encrypted, paired link, so only the senior's paired phone reads the room or writes the light (P20). If BlueZ cannot pair from App Lab (S14), `ECOU_PAIRING=0` drops that for the demo table only: any phone in range could then read and write the node. If App Lab cannot reach Bluetooth from its container (S14), Ecou runs without a phone and shows the asleep face.
 
-## Puiul
+## The first evening with the parts
 
-1. Ecou serves the network: on the UNO Q, `nmcli device wifi hotspot ifname wlan0 ssid Ecou password 'ecou-acasa'`.
-2. Copy `puiul/arduino_secrets.example.h` to `puiul/arduino_secrets.h` with that name and password, and a long random `SECRET_LINK_KEY`. Give Ecou the same value as `ECOU_PUIUL_KEY` in its app environment; without it Ecou does not listen to Puiul.
-3. Install the `Arduino_CapacitiveTouch` library, glue the foil pad to a wire on D2, and upload `puiul/puiul.ino` to the R4 WiFi.
+In this order; each step needs only the ones before it. Note every result in [spike-results.md](../docs/specs/echocare/spike-results.md) with the date.
 
-The pad's resting value is read at power-on: don't touch it then. Without a second HC-SR04, Puiul only does the SOS pad and the matrix.
+1. **Wire on the desk, no case.** One servo on D9, the HC-SR04, the DHT11 and the display, as in [docs/wiring.html](docs/wiring.html). Do the multimeter checks before power-on, above all the Echo divider: the UNO Q's pins are 3.3 V.
+2. **S14, before anything else** (above). If bonding fails, try `ECOU_PAIRING=0`. If the Linux side cannot serve at all, the spare R4 WiFi becomes the BLE node (08 §6). Everything else waits on this.
+3. **Bring-up test** (`ECOU_RUN=test`). Watch for S17: if the board resets when the servo moves, give the servo its own 5 V supply.
+4. **The phone.** On the senior's Android phone, sign in as the demo senior, open „Senzor din casă”, save the node, and allow the battery exemption. Within a minute the dashboard's seniors list shows „Cameră …°C”.
+5. **S19.** An ice pack on the DHT11 for 10 minutes. Ecou should shiver (`cold_soon`) before the display reaches 16, and the call should ring after the demo hold time.
+6. **S16 on a box.** Tape the sensor and servo to a box so the beam is 20–30 cm above the table. A rolled-up duvet at 1.5, 2 and 2.5 m, 20 tries each, then 20 empty sweeps.
+7. **W4.** Leave the phone with its screen off for an hour; readings must keep reaching FastAPI.
+
+## Demo checklist (W8)
+
+Before each run of 08 §7:
+
+- [ ] The backend is in demo mode (`DEMO_MODE`, on by default) and `ECOU_DEMO=1` on Ecou.
+- [ ] As a backup if Ecou fails on stage: `cd backend && uv run python scripts/seed.py --reset` gives Gheorghe a room at 14°C and an open floor fall with its map.
+- [ ] The senior's phone is paired with Ecou, signed in as the demo senior, charged, screen on.
+- [ ] The watch is on the wrist with the EchoCare app open and the phone connected.
+- [ ] The DAS phone is signed in as DAS on duty; the dashboard is on the big screen.
+- [ ] An ice pack and a rolled-up jacket are on the table; the room in front of Ecou is empty while it calibrates.
+
+Run the 60 seconds three times in a row and note what failed. Done when three runs pass with no restart.
 
 ## Printing the low build
 

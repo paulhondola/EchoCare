@@ -305,4 +305,34 @@ class IncidentsTest {
         assertEquals(Tone.Verde, statusTone("resolved"))
         assertEquals(Tone.Muted, statusTone("archived"))
     }
+
+    @Test
+    fun `the room map scales to the farthest echo and marks the object`() {
+        val fall = TriggerEvent(
+            "fall",
+            at("19:05"),
+            source = "home_node",
+            objectAngleDeg = 90.0,
+            objectDistanceM = 2.0,
+            scan = listOf(3.5, 2.0, 1.0)
+        )
+        val map = roomMap(fall)!!
+        assertEquals(4, map.rangeM)
+        // 0° is Ecou's right, 90° straight ahead, 180° its left
+        assertEquals(0.875, map.outline[0].x, 1e-9)
+        assertEquals(0.0, map.outline[0].y, 1e-9)
+        assertEquals(0.5, map.outline[1].y, 1e-9)
+        assertEquals(-0.25, map.outline[2].x, 1e-9)
+        assertEquals(0.0, map.found!!.x, 1e-9)
+        assertEquals(0.5, map.found.y, 1e-9)
+    }
+
+    @Test
+    fun `no room map without a home node sweep`() {
+        assertNull(roomMap(TriggerEvent("fall", at("19:05"), scan = listOf(2.0, 2.0))))
+        assertNull(roomMap(TriggerEvent("fall", at("19:05"), source = "home_node")))
+        val near = TriggerEvent("fall", at("19:05"), source = "home_node", scan = listOf(1.0, 1.0))
+        assertEquals(3, roomMap(near)!!.rangeM)
+        assertNull(roomMap(near)!!.found)
+    }
 }

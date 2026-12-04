@@ -1,4 +1,4 @@
-# 08 · Ecou, the home node as a companion (P23–P27, proposed)
+# 08 · Ecou, the home node as a companion (P23–P26, proposed; P27 dropped)
 
 **Status:** proposal for the hackathon · 2026-11-14
 **Builds on:** the home node (P20–P22): [01-architecture.md](01-architecture.md) §11, UC-15 and UC-16 in [02-use-cases.md](02-use-cases.md), [04-interfaces.md](04-interfaces.md) §3.
@@ -15,7 +15,7 @@ Ecou has no camera and no microphone. Only distances, a temperature and gestures
 
 ## 1. Hardware
 
-The team has: one Arduino UNO Q, one Arduino UNO R4 WiFi, one HC-SR04, one DHT11, two SG90 servos and a 5641AS 4-digit display. Nothing is ordered. The two servos make the neck, pan and tilt; the arm and Puiul's HC-SR04 are missing, so heat and a red code show only on the face, and Puiul has only its foil pad. With one servo, Ecou is built low (§1.1).
+The team has: one Arduino UNO Q, one Arduino UNO R4 WiFi, one HC-SR04, one DHT11, two SG90 servos and a 5641AS 4-digit display. Nothing is ordered. Ecou is built low, with one servo (§1.1); the arm is missing, so heat and a red code show only on the face. Puiul, the R4 WiFi in the kitchen (P27), was dropped on 2026-12-02; the R4 stays as the spare BLE node if S14 fails (§6).
 
 | Part | Board | Job |
 |---|---|---|
@@ -25,9 +25,6 @@ The team has: one Arduino UNO Q, one Arduino UNO R4 WiFi, one HC-SR04, one DHT11
 | 1 SG90 servo with a paper fan, red on the back | Ecou | The arm: fans when hot, raised as a red flag on a red code |
 | DHT11 | Ecou | The room reading (P21). It is off by up to ±2°C: fine for the demo, while the real node keeps the SHT31 (01 §11) |
 | 5641AS, 4-digit 7-segment, common cathode, and seven 1 kΩ resistors | Ecou | Room temperature in large digits. During a prompt, the seconds left |
-| Arduino UNO R4 WiFi | Puiul (kitchen) | Ecou's companion. Talks only to Ecou (P27) |
-| HC-SR04 ultrasonic | Puiul | Across the kitchen doorway: someone passed |
-| Aluminium foil under card, about A5 | Puiul | A large touch pad for SOS, on a capacitive touch pin |
 | 5 V supply of 2 A or more for the servos | Ecou | Only with two or three servos. A phone charger with a cut USB cable, or a breadboard power module |
 
 **Wiring, Ecou.** Drawn in [ecou/docs/wiring.html](../../../ecou/docs/wiring.html), with the checks to make before power-on.
@@ -50,15 +47,7 @@ The display's pins are counted with its face up and the decimal points at the bo
 
 ### 1.1 With one servo
 
-Ecou sits low, 20–30 cm above the floor, and the one servo turns its head left and right. At that height the beam sees legs, which is enough to track someone, and a person lying on the floor shows as a wide object that does not move, so the floor search (§2.4) needs no tilt. It shivers on the same servo. Without the arm, heat and a red code show only on the face. On the demo table the table top is the floor. A tilt servo, then a second HC-SR04 for Puiul, then the arm, are worth borrowing in that order.
-
-**Wiring, Puiul**
-
-| Part | Pin | UNO R4 WiFi |
-|---|---|---|
-| HC-SR04 | VCC, GND, Trig, Echo | 5V, GND, D7, D8 (the R4 is 5 V, no divider) |
-| Foil pad | one wire | a pin the `Arduino_CapacitiveTouch` library supports on the R4 WiFi (check its pin table) |
-| LED matrix | | built in |
+Ecou sits low, 20–30 cm above the floor, and the one servo turns its head left and right. At that height the beam sees legs, which is enough to track someone, and a person lying on the floor shows as a wide object that does not move, so the floor search (§2.4) needs no tilt. It shivers on the same servo. Without the arm, heat and a red code show only on the face. On the demo table the table top is the floor. In the code this is `HAS_TILT = False` in `robot.py` and `PIN_TILT = -1` in the sketch, the defaults since 2026-12-02. A tilt servo, then the arm, are worth borrowing in that order.
 
 ## 2. Inside Ecou
 
@@ -77,11 +66,9 @@ flowchart LR
         FLR["Floor search"]
         FC["Cooling fit"]
         BLE["GATT server"]
-        UDP["Listener for Puiul"]
     end
     MCU <-->|"App Lab Bridge (RPC)"| LNX
     BLE <-->|"BLE, 04 §3"| PA["Senior's phone app"]
-    PU["Puiul, R4 WiFi"] -->|"Wi-Fi, UDP"| UDP
 ```
 
 The sketch has no logic of its own. It runs commands from the Python app: ping at these angles, look there, show this face, shiver for two seconds. All decisions are made on Linux, where the code can be changed and tested without flashing.
@@ -99,7 +86,7 @@ The sketch has no logic of its own. It runs commands from the Python app: ping a
 
 Every sweep is compared with a baseline of the empty room, one distance per 5° step. A step much nearer than its baseline is a candidate. The tracker keeps one target, the nearest candidate that moves, and follows it with a constant-velocity Kalman filter on angle and distance. While it has a target it only pings a window of ±15° around it, so the head turns smoothly instead of sweeping. The baseline is relearned slowly from steps where no target has been for a while, so a moved chair stops counting.
 
-A target that moves counts as motion for the room reading's `seconds since the last motion` (04 §3), together with Puiul's doorway passes.
+A target that moves counts as motion for the room reading's `seconds since the last motion` (04 §3).
 
 ### 2.3 Gestures (P25)
 
@@ -144,17 +131,9 @@ The sketch reads the temperature every 2 seconds. The Python app keeps a moving 
 
 The 7-segment display shows the room temperature at all times, and the seconds left during **Ask**.
 
-### 2.6 Puiul (P27)
+### 2.6 Puiul (P27, dropped)
 
-Puiul joins a Wi-Fi network that Ecou serves itself (a hotspot from Linux, no internet) and sends Ecou small UDP messages, each with an id:
-
-| Message | When | Ecou does |
-|---|---|---|
-| `pass` | Someone crossed the kitchen doorway | Counts it as motion |
-| `sos` | The foil was touched for 2 seconds | Sends an SOS press to the phone, and beeps back through Puiul's matrix |
-| `alive` | Every 30 seconds | Nothing. If none arrives for 2 minutes, Ecou stops counting kitchen motion |
-
-Ecou sends Puiul the room state and the code. Puiul's matrix shows a heart when someone passes. On `hot` and `hot_soon`, it shows a glass of water when no one has passed for an hour. That reminder stays on Puiul and is never sent anywhere.
+Puiul, a UNO R4 WiFi in the kitchen with a doorway sensor and a foil SOS pad, talking to Ecou over UDP, was dropped on 2026-12-02 with its sketch and Ecou's listener. The phone app and FastAPI never knew about it. Git history before that date has the design and the code.
 
 ## 3. Interfaces
 
@@ -167,7 +146,7 @@ Ecou advertises the same EchoCare GATT service and keeps every P20 characteristi
 | Characteristic | Direction | Content |
 |---|---|---|
 | Room reading | Node → phone | As P20, plus optional `forecast_60m`, the predicted temperature in an hour, in °C |
-| SOS press | Node → phone | As P20. Also sent for a `palm` gesture and for Puiul's foil, with `via`: `button`, `palm` or `kitchen` |
+| SOS press | Node → phone | As P20. Also sent for a `palm` gesture, with `via`: `button` or `palm` (`kitchen` was Puiul's, P27, dropped) |
 | Fall **(new)** | Node → phone, notify | Event id generated on the node, seconds since it was found, seconds the object stayed still, `object_angle_deg`, `object_distance_m`, and `scan`: 37 distances in metres, from 0° to 180° in 5° steps. Resent after every reconnection until acknowledged |
 | Acknowledge | Phone → node | As P20, for a press id or a fall id |
 | Light | Phone → node | As P20 |
@@ -240,7 +219,7 @@ Variations:
 - **A watch fall and an Ecou fall together.** The cooldown attaches the second to the first's call.
 - **No phone link.** The fall waits on Ecou, as an SOS press does in P20.
 
-Gestures and Puiul's foil need no new use case: they arrive as an SOS press, and UC-16 applies.
+Gestures need no new use case: they arrive as an SOS press, and UC-16 applies.
 
 ## 5. Timers
 
@@ -256,11 +235,11 @@ Gestures and Puiul's foil need no new use case: they arrive as an SOS press, and
 
 | Spike | Question | Fallback |
 |---|---|---|
-| S14 | Can the UNO Q's Linux side be a BLE GATT server (BlueZ, for example the `bless` library) that an Android phone bonds with and gets notifications from, while App Lab's Bridge runs? | Puiul becomes the BLE node to the phone, with `ArduinoBLE` as in P20, and Ecou talks to Puiul over Wi-Fi |
+| S14 | Can the UNO Q's Linux side be a BLE GATT server (BlueZ, for example the `bless` library) that an Android phone bonds with and gets notifications from, while App Lab's Bridge runs? | The spare UNO R4 WiFi becomes the BLE node to the phone, with `ArduinoBLE` as in P20, and Ecou talks to it over Wi-Fi or a serial cable |
 | S15 | Gesture model: confusion matrix over the four classes with people who did not record the training samples | The two rules (§2.3) |
 | S16 | Does the floor search see a person, or a rolled-up duvet, at 1.5–2.5 m on the venue's floor, and how often does an empty floor look like something? | On the table: the head tilted to a fixed spot, a box as the person |
 | S17 | Three SG90s on the separate supply: does the UNO Q ever reboot when they start together or stall? | One servo moves at a time; the arm is left out |
-| S18 | Can the UNO Q serve a hotspot for Puiul and keep the BLE link to the phone at the same time? What is the UDP delay? | Ecou and Puiul join the senior's phone hotspot or the venue's Wi-Fi |
+| S18 | Dropped with Puiul (P27) | |
 | S19 | With an ice pack, how far is the one-hour forecast from what the room actually reaches? | The straight line through the last 10 minutes |
 
 ## 7. Demo
@@ -271,7 +250,6 @@ Sixty seconds on the table, with the dashboard on the big screen and the caregiv
 2. An ice pack goes against the sensor. Ecou starts shivering before the display shows 16. The dashboard shows the room state, and after the demo hold time the call rings.
 3. The phone rings, Ecou shows the phone icon and nods. „Sunt bine, am căldură.” The room at 14°C makes it yellow (P22), and Ecou looks worried.
 4. Someone leaves, and a rolled-up jacket goes down in Ecou's field. Ecou looks for the person, finds the jacket, turns to it and counts down. Nobody waves: the dashboard shows the incident with the half-circle map and the spot marked.
-5. In the kitchen corner, a hand on the foil. Puiul flashes, and a second SOS joins the call already running (cooldown).
 
 ## 8. Build order
 
@@ -285,14 +263,15 @@ Each step leaves something that can be demonstrated, so the team can stop at any
 4. Gesture rules, then the model (S15).
 5. Room state, shivering, fan, flag (needs the FastAPI answer; until then, the phone app computes it locally from the 06 §3 limits).
 6. Floor search, Ask, the fall event (S16).
-7. Puiul (S18).
-8. The dashboard's half circle.
+7. The dashboard's half circle.
 
 ## 9. Work still open
 
 Each item can be taken alone, by anyone on the team. „Done when” is the check to run before the pull request. Items W1–W4 need no hardware.
 
 ### W1. Demo data without the robot
+
+**Done 2026-12-02:** Gheorghe's room at 14°C with an open floor fall, Maria's at 21°C.
 
 **Why.** The dashboard's room map and the room on every screen should be visible at the demo even if Ecou is not on the table.
 
@@ -303,6 +282,8 @@ Each item can be taken alone, by anyone on the team. „Done when” is the chec
 **Done when.** After `uv run python scripts/seed.py --reset`, the dashboard's seniors list shows „Cameră 14°C”, and that incident's „Eveniment” tab draws the half circle with the spot marked. `uv run pytest tests/tooling` passes.
 
 ### W2. The room map on the DAS phone
+
+**Done 2026-12-02:** `FloorMap` in `IncidentScreen.kt`, the geometry in `roomMap` (`das/Incidents.kt`), and „Camera acum”.
 
 **Why.** The on-duty DAS employee answers from the Android app (UC-11). Today the app writes „pe jos, la 2,1 m, în stânga senzorului” but draws nothing.
 
@@ -336,8 +317,7 @@ Each item can be taken alone, by anyone on the team. „Done when” is the chec
 1. **S14** first: `s14_ble_node.py` with nRF Connect, pairing included, then with the App Lab app running.
 2. **S17** during the bring-up test.
 3. **S16**: a rolled-up duvet on the floor, 20 tries per distance (1.5, 2, 2.5 m), and 20 empty sweeps.
-4. **S18**: Puiul on Ecou's hotspot while the phone is paired.
-5. **S19**: an ice pack on the DHT11 for 10 minutes, forecast against reality every minute.
+4. **S19**: an ice pack on the DHT11 for 10 minutes, forecast against reality every minute.
 
 **Done when.** Each spike has a dated row in [spike-results.md](spike-results.md) with its numbers, and the fallback taken where it failed.
 
@@ -353,6 +333,8 @@ Each item can be taken alone, by anyone on the team. „Done when” is the chec
 
 ### W7. Calibrate the floor tilt
 
+**Not needed for the one-servo build (§1.1)**, which sweeps the floor level. Only with a tilt servo.
+
 **What.** An `ECOU_RUN=calibrate` mode in `ecou/app/python/`. With Ecou on its shelf and the floor empty, it sweeps straight ahead at tilts from 90° to 150° in 5° steps and prints the floor distance at each. It then proposes the `TILT_FLOOR` that meets the floor at 1.5–2.5 m. Today this is set by hand in `robot.py`.
 
 **Done when.** On the robot, the proposed value makes the floor search find a duvet at 2 m (S16's setup).
@@ -360,7 +342,6 @@ Each item can be taken alone, by anyone on the team. „Done when” is the chec
 ### W8. Rehearse the demo
 
 **What.** A checklist in `ecou/README.md`:
-- the hotspot is up and `ECOU_PUIUL_KEY` matches on both boards;
 - the phone is paired and signed in as the demo senior;
 - `ECOU_DEMO=1`, and the backend is in demo mode;
 - an ice pack, the rolled-up jacket and the dashboard on the big screen are ready.
@@ -371,7 +352,7 @@ Then run the 60 seconds of §7 three times and note what failed.
 
 ## 10. Nice to have
 
-Not needed for the demo. Each item is a proposal like the rest of this file, additive under ADR-001 §2.3, and can be taken alone. Same shape as §9: why, what, done when.
+Not needed for the demo. N3's speaker on the R4, N4 and N6 assumed Puiul (P27), dropped on 2026-12-02. Each item is a proposal like the rest of this file, additive under ADR-001 §2.3, and can be taken alone. Same shape as §9: why, what, done when.
 
 ### N1. The room over 24 hours
 

@@ -227,3 +227,36 @@ fun floorSpot(event: TriggerEvent): FloorSpot? {
     }
     return FloorSpot(metres, side)
 }
+
+/**
+ * A point on the room map, as fractions of the drawing's radius: [x] from -1 (Ecou's left) to 1
+ * (its right), [y] from 0 (Ecou's line) to 1 (straight ahead, at [RoomMap.rangeM]).
+ */
+data class MapPoint(val x: Double, val y: Double)
+
+/** The floor sweep as a half circle seen from above, as `RoomMap.svelte` draws it (P24, 08 §3.3). */
+data class RoomMap(val rangeM: Int, val outline: List<MapPoint>, val found: MapPoint?)
+
+/**
+ * The map of a fall the home node found; null for any other event or without a sweep. Ecou sits
+ * at the bottom centre, 0° to its right, 180° to its left. The farthest echo sets the scale,
+ * never less than 3 m, rounded up to a whole metre.
+ */
+fun roomMap(event: TriggerEvent): RoomMap? {
+    val scan = event.scan?.takeIf { it.size > 1 } ?: return null
+    if (event.source != "home_node") return null
+    val range = maxOf(3, kotlin.math.ceil(scan.max()).toInt())
+    fun point(deg: Double, metres: Double): MapPoint {
+        val r = metres / range
+        val rad = Math.toRadians(deg)
+        return MapPoint(r * kotlin.math.cos(rad), r * kotlin.math.sin(rad))
+    }
+    val step = 180.0 / (scan.size - 1)
+    val angle = event.objectAngleDeg
+    val metres = event.objectDistanceM
+    return RoomMap(
+        rangeM = range,
+        outline = scan.mapIndexed { i, m -> point(i * step, m) },
+        found = if (angle != null && metres != null) point(angle, metres) else null
+    )
+}

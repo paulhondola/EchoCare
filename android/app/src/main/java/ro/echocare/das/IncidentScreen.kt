@@ -2,12 +2,14 @@ package ro.echocare.das
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,10 +25,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -37,6 +44,7 @@ import java.util.Locale
 import ro.echocare.IncidentCall
 import ro.echocare.IncidentPage
 import ro.echocare.R
+import ro.echocare.RoomInfo
 import ro.echocare.home.CALL_STATE_LABELS
 import ro.echocare.home.CODE_LABELS
 import ro.echocare.home.CODE_TONES
@@ -46,6 +54,7 @@ import ro.echocare.home.HomeScaffold
 import ro.echocare.home.Load
 import ro.echocare.home.LoadBody
 import ro.echocare.home.RereadWhileShown
+import ro.echocare.home.RoomChip
 import ro.echocare.home.TRIGGER_LABELS
 import ro.echocare.home.place
 import ro.echocare.ui.Banner
@@ -91,7 +100,7 @@ fun IncidentScreen(
                     Summary(incident, vm.now)
                     Access(incident)
                     Phones(incident)
-                    incident.event?.let { Event(it) }
+                    incident.event?.let { Event(it, incident.room) }
                     Calls(incident.calls)
                 }
                 vm.notice?.let { NoticeBanner(it) }
@@ -291,7 +300,7 @@ private fun PersonRow(
 
 /** What set the incident off, and where (G16). */
 @Composable
-private fun Event(event: ro.echocare.TriggerEvent) {
+private fun Event(event: ro.echocare.TriggerEvent, room: RoomInfo?) {
     SectionLabel(stringResource(R.string.section_event), Modifier.padding(top = 20.dp))
     Column {
         FieldRow(stringResource(R.string.event_type)) {
@@ -299,12 +308,20 @@ private fun Event(event: ro.echocare.TriggerEvent) {
         }
         val place = location(event)
         val spot = floorSpot(event)
+        val map = roomMap(event)
         FieldRow(
             stringResource(R.string.event_measured_at),
-            last = place == null && spot == null
+            last = place == null && spot == null && room == null
         ) {
             Text(local(event.measuredAt, dated), style = Mono)
         }
+        room?.let {
+            FieldRow(
+                stringResource(R.string.event_room_now),
+                last = place == null && spot == null
+            ) { RoomChip(it) }
+        }
+        map?.let { FloorMap(it) }
         spot?.let {
             FieldRow(stringResource(R.string.event_where), last = place == null) {
                 Value(
@@ -443,4 +460,60 @@ internal fun Transcript(call: IncidentCall) {
 @Composable
 private fun Value(text: String) {
     Text(text, style = MaterialTheme.typography.bodyLarge)
+}
+
+/**
+ * The home node's floor sweep as a half circle seen from above (P24, 08 §3.3), as the dashboard's
+ * `RoomMap.svelte`: Ecou at the bottom centre, a ring every metre, the room's outline from the
+ * sweep, and the object in red. Only distances: no image of the senior exists.
+ */
+@Composable
+private fun FloorMap(map: RoomMap) {
+    val ring = Palette.Line
+    val outline = Palette.Link
+    val found = Palette.Rosu
+    val ecou = Palette.Fg
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .widthIn(max = 420.dp)
+            .aspectRatio(2f)
+            .padding(vertical = 8.dp)
+            .clearAndSetSemantics {}
+    ) {
+        val r = minOf(size.width / 2, size.height) * 0.94f
+        val cx = size.width / 2
+        val cy = size.height * 0.97f
+        fun at(p: MapPoint) = Offset(cx + r * p.x.toFloat(), cy - r * p.y.toFloat())
+        for (m in 1..map.rangeM) {
+            val rr = r * m / map.rangeM
+            drawArc(
+                ring,
+                startAngle = 180f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = Offset(cx - rr, cy - rr),
+                size = Size(rr * 2, rr * 2),
+                style = Stroke(
+                    1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 8f))
+                )
+            )
+        }
+        drawLine(ring, Offset(cx - r, cy), Offset(cx + r, cy))
+        val path = Path().apply {
+            moveTo(cx, cy)
+            map.outline.forEach { at(it).let { o -> lineTo(o.x, o.y) } }
+            close()
+        }
+        drawPath(path, outline.copy(alpha = 0.1f))
+        drawPath(path, outline, style = Stroke(1.5.dp.toPx()))
+        map.found?.let {
+            drawCircle(found.copy(alpha = 0.25f), 9.dp.toPx(), at(it))
+            drawCircle(found, 9.dp.toPx(), at(it), style = Stroke(2.dp.toPx()))
+            drawCircle(found, 3.dp.toPx(), at(it))
+        }
+        val body = Size(18.dp.toPx(), 12.dp.toPx())
+        drawRect(ecou, Offset(cx - body.width / 2, cy - body.height / 2), body)
+    }
 }

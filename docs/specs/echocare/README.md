@@ -53,7 +53,7 @@ flowchart LR
 | [06-operations.md](06-operations.md) | Failure handling, timers and demo mode, security and privacy, testing, spikes to run before the hackathon |
 | [spike-results.md](spike-results.md) | What the spikes found on real hardware, with the raw numbers |
 | [07-dashboard-stitch-spec.md](07-dashboard-stitch-spec.md) | DAS web dashboard, design system (GitHub Projects Kanban style), and Google Stitch prompt package |
-| [08-ecou.md](08-ecou.md) | Ecou, the home node built as a small robot on an Arduino UNO Q, with its kitchen companion on an UNO R4 WiFi (P23–P27, proposed) |
+| [08-ecou.md](08-ecou.md) | Ecou, the home node built as a small robot on an Arduino UNO Q (P23–P26, proposed) |
 
 ## What changed from v3
 
@@ -152,7 +152,7 @@ Each is marked **(proposed)** where it is specified.
 | P24 | Ecou searches the floor when it loses track of the senior. Something lying still is asked about, like the wrist prompt, then reported as a `fall` with source `home_node` and the sweep that found it, which DAS sees as a map | Proposed |
 | P25 | Gestures to Ecou: a wave answers „sunt bine” to its prompt; a palm held still for 3 seconds is an SOS, sent as the node's SOS press | Proposed |
 | P26 | FastAPI answers each room reading with a room state, including `cold_soon` and `hot_soon` from the node's one-hour forecast. A forecast starts no call and changes no code; Ecou shows it by shivering or fanning itself | Proposed |
-| P27 | A second board in the kitchen (UNO R4 WiFi) talks only to Ecou, over local Wi-Fi: doorway passes count as motion, a foil pad is an SOS | Proposed |
+| P27 | A second board in the kitchen (UNO R4 WiFi) talks only to Ecou, over local Wi-Fi: doorway passes count as motion, a foil pad is an SOS | Dropped 2026-12-02; the R4 stays as the S14 fallback |
 
 ## Deferred past the MVP
 

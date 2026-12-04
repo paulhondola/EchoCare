@@ -253,6 +253,7 @@
     <string name="event_sos_button">Buton SOS</string>
     <string name="event_fall">Cădere detectată</string>
     <string name="event_where">Unde</string>
+    <string name="event_room_now">Camera acum</string>
     <string name="event_floor">Pe jos, la %1$s m, %2$s</string>
     <string name="side_left">în stânga senzorului</string>
     <string name="side_front">în fața senzorului</string>

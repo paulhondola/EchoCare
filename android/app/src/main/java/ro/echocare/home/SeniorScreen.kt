@@ -39,6 +39,7 @@ import ro.echocare.CallAnswer
 import ro.echocare.CallRow
 import ro.echocare.IncidentCall
 import ro.echocare.R
+import ro.echocare.RoomInfo
 import ro.echocare.SeniorPage
 import ro.echocare.das.Transcript
 import ro.echocare.enroll.ConsentSection
@@ -396,19 +397,7 @@ fun SeniorDetails(
                     }
                     Chip(text, tone)
                 }
-                senior.room?.let { room ->
-                    val text = if (room.state == "offline") {
-                        stringResource(R.string.room_chip_offline)
-                    } else {
-                        stringResource(
-                            R.string.room_chip,
-                            String.format(Locale.forLanguageTag("ro"), "%.1f", room.temperature),
-                            ROOM_STATE_LABELS[room.roomState]?.let { stringResource(it) }
-                                ?: room.roomState
-                        )
-                    }
-                    Chip(text, roomTone(room))
-                }
+                senior.room?.let { RoomChip(it) }
             }
         }
         below?.invoke()
@@ -648,3 +637,18 @@ fun place(
     floor?.let { stringResource(R.string.address_floor, it) },
     apartment?.let { stringResource(R.string.address_apartment, it) }
 ).joinToString(", ").ifBlank { stringResource(R.string.no_address) }
+
+/** The home node's latest reading as a chip, on the senior's page and the DAS incident (P20). */
+@Composable
+fun RoomChip(room: RoomInfo) {
+    val text = if (room.state == "offline") {
+        stringResource(R.string.room_chip_offline)
+    } else {
+        stringResource(
+            R.string.room_chip,
+            String.format(Locale.forLanguageTag("ro"), "%.1f", room.temperature),
+            ROOM_STATE_LABELS[room.roomState]?.let { stringResource(it) } ?: room.roomState
+        )
+    }
+    Chip(text, roomTone(room))
+}

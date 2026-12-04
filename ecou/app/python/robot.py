@@ -2,7 +2,7 @@
 face and the phone together.
 
     Look    follow the nearest moving person; read gestures when a hand comes close
-    Search  nobody seen for a while: tilt down and sweep the floor
+    Search  nobody seen for a while: sweep the floor (tilted down, or level when low)
     Ask     something lying still: „BINE?”, a countdown, a wave cancels
     Quiet   at night: head still, a floor sweep now and then
 
@@ -21,7 +21,6 @@ import faces
 from body import Body
 from gesture_model import GestureModel
 from node_ble import NodeServer
-from puiul_link import PuiulLink
 from sensing import (
     Baseline,
     Forecast,
@@ -37,7 +36,7 @@ from sensing import (
 
 DEMO = os.environ.get("ECOU_DEMO", "1") != "0"  # demo timers (06 §3, 08-ecou.md §5)
 NAME = os.environ.get("ECOU_NAME", "Ecou")
-HAS_TILT = True  # False for the one-servo build (08-ecou.md §1.1)
+HAS_TILT = False  # the one-servo build, low on the floor (08-ecou.md §1.1); True with tilt
 TILT_LEVEL = 90  # the tilt at which the eyes look straight ahead
 # The tilt at which the beam meets the floor 1.5–2.5 m away. Depends on how the tilt
 # servo is mounted: set it once on the shelf, with the bring-up test's look().
@@ -89,30 +88,19 @@ class Ecou:
         self.phone_ok = self.ble.start()
         if not self.phone_ok:
             log("no BLE: running without a phone (S14 fallback in 08-ecou.md §6)")
-        self.puiul = PuiulLink(self._on_kitchen_pass, self._on_kitchen_sos)
-        self.puiul.start()
 
-    # --- from the phone and from Puiul (other threads) ---------------------------
+    # --- from the phone (another thread) -----------------------------------------
 
     def _on_light(self, value: str) -> None:
         if value in ("green", "yellow", "red", "call"):
             self.code = value
-            self.puiul.code = value
 
     def _on_room_state(self, value: str) -> None:
         if value in ("ok", "cold_soon", "cold", "hot_soon", "hot"):
             self.room_state = value
-            self.puiul.room_state = value
 
     def _on_ack(self, event_id: str) -> None:
         log(f"FastAPI recorded {event_id}")
-
-    def _on_kitchen_pass(self) -> None:
-        self.last_motion = time.monotonic()
-
-    def _on_kitchen_sos(self) -> None:
-        log("SOS from the kitchen pad")
-        self.ble.sos("kitchen")
 
     # --- start -------------------------------------------------------------------
 
