@@ -20,6 +20,8 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>app-1-171353703999-ios-7b9a7b391899badd391a8a</string>
+				<!-- ro.echocare.dev Firebase app -->
+				<string>app-1-171353703999-ios-61734aa45fb5862a391a8a</string>
 			</array>
 		</dict>
 	</array>

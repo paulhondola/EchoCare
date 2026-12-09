@@ -432,12 +432,13 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = EC000000000000000000E210 /* Base.xcconfig */;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_ENTITLEMENTS = Config/EchoCare.entitlements;
-				DEVELOPMENT_TEAM = 9Q9ZGJ4A55;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/EchoCare-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = EchoCare;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.medical";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "EchoCare citește pulsul și pașii măsurați de ceas, ca să vă sune când ceva pare în neregulă, și oxigenul din sânge și EKG-urile, ca dispeceratul să le vadă.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "EchoCare pornește pe ceas o sesiune de antrenament, ca pulsul să fie urmărit fără întrerupere.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "EchoCare se conectează la serverul de test din rețeaua locală.";
@@ -468,12 +469,13 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = EC000000000000000000E210 /* Base.xcconfig */;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_ENTITLEMENTS = Config/EchoCare.entitlements;
-				DEVELOPMENT_TEAM = 9Q9ZGJ4A55;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/EchoCare-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = EchoCare;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.medical";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "EchoCare citește pulsul și pașii măsurați de ceas, ca să vă sune când ceva pare în neregulă, și oxigenul din sânge și EKG-urile, ca dispeceratul să le vadă.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "EchoCare pornește pe ceas o sesiune de antrenament, ca pulsul să fie urmărit fără întrerupere.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "EchoCare se conectează la serverul de test din rețeaua locală.";
@@ -505,7 +507,6 @@
 			baseConfigurationReference = EC000000000000000000E210 /* Base.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Config/EchoCareWatch.entitlements;
-				DEVELOPMENT_TEAM = 9Q9ZGJ4A55;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/EchoCareWatch-Info.plist";
@@ -533,7 +534,6 @@
 			baseConfigurationReference = EC000000000000000000E210 /* Base.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Config/EchoCareWatch.entitlements;
-				DEVELOPMENT_TEAM = 9Q9ZGJ4A55;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/EchoCareWatch-Info.plist";

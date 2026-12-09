@@ -1,0 +1,66 @@
+# macOS folder icons, licenses, and 1-line @AGENTS.md pointers
+Icon*
+LICENSE
+*OFL.txt
+CLAUDE.md
+
+# Boilerplate module & barrel files
+__init__.py
+index.ts
++layout.ts
+app.html
+
+# Lockfiles, build/container configs, and manifest files
+uv.lock
+requirements.txt
+*.json
+*.toml
+*.yaml
+*.yml
+Dockerfile
+Caddyfile
+alembic.ini
+vite.config.ts
+Package.swift
+arduino_secrets.example.h
+
+# Android & iOS project, build output, and resource/icon directories (avoids RapidOCR on app icons)
+gradle
+gradlew*
+*.gradle.kts
+*.properties
+debug
+release
+res
+keepRules
+AndroidManifest.xml
+EchoCare.xcodeproj
+Config
+Assets.xcassets
+GoogleService-Info.plist
+Localizable.xcstrings
+Fonts
+fonts
+static
+*.png
+*.webp
+
+# Historical specs & superpowers plans/design docs
+docs/superpowers
+docs/specs/esti-bine-specificatii-v3.md
+docs/specs/unihack.md
+
+# Test suites, evals, and spikes
+tests
+Tests
+test
+androidTest
+EchoCareTests
+EchoCareWatchTests
+*.test.ts
+evals
+spikes
+
+# Database migrations and dev/seed scripts
+backend/alembic
+backend/scripts

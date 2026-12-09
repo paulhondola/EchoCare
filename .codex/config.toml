@@ -1,0 +1,7 @@
+[mcp_servers.playwright]
+command = "npx"
+args = ["@playwright/mcp@0.0.83"]
+
+[mcp_servers.railway]
+command = "railway"
+args = ["mcp"]
